@@ -7,8 +7,6 @@ from django.views.static import serve
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("chat.urls")),
-    path("admin/", admin.site.urls),
-    path("", include("chat.urls")),
 ]
 
 if settings.DEBUG:  # раздача загруженных картинок (аватары и баннеры) при разработке
