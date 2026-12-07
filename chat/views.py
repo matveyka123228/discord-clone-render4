@@ -620,8 +620,9 @@ def shop_buy(request):
             cancel_url=request.build_absolute_uri(reverse("shop")) + "?payment=cancelled",
         )
         return redirect(checkout.url)
-    except stripe.error.StripeError:
-        messages.error(request, "Не удалось создать платёж. Попробуйте позже.")
+    except Exception:
+        logger.exception("PREMIUM CHECKOUT ERROR")
+        messages.error(request, "Ошибка создания платежа. Проверьте логи.")
         return redirect("shop")
 
 
