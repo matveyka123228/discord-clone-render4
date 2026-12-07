@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Магазин — Discord Clone{% endblock %}
+{% block body %}
+<div class="social-page">
+  <div class="social-card">
+    <a class="social-back" href="{% url 'home' %}">← Вернуться в приложение</a>
+    · <a class="social-back" href="{% url 'friends' %}">Друзья</a>
+    <h1>Магазин</h1>
+
+    {% for m in messages %}<p class="shop-msg {{ m.tags }}">{{ m }}</p>{% endfor %}
+
+    <!-- Так выглядит ваш профиль -->
+    <div class="profile-preview">
+      <div class="profile-banner"{% if profile.banner %} style="background-image:url('{{ profile.banner.url }}')"{% endif %}></div>
+      <div class="profile-avatar">
+        {% if profile.avatar %}<img src="{{ profile.avatar.url }}" alt="">{% else %}{{ request.user.username|slice:":1"|upper }}{% endif %}
+      </div>
+      <strong class="profile-name">{{ request.user.username }}</strong>
+    </div>
+
+    <section class="plan">
+      <h2>Подписка «Премиум»</h2>
+      <p class="social-muted">Свой аватар и баннер в профиле.</p>
+      <div class="plan-price">{{ price }} <span>/ {{ days }} дн.</span></div>
+      {% if premium %}<p class="plan-active">✔ Активна до {{ sub.expires_at|date:"d.m.Y H:i" }}</p>{% endif %}
+      <form method="post" action="{% url 'shop_buy' %}">
+        {% csrf_token %}
+        <button class="btn" type="submit" {% if not demo and not payments_ready %}disabled{% endif %}>{% if premium %}Продлить{% else %}Оформить подписку{% endif %}</button>
+        {% if demo %}
+          <p class="social-muted">Тестовый режим: деньги не списываются.</p>
+        {% elif payments_ready %}
+          <p class="social-muted">Оплата банковской картой проходит на защищённой странице Stripe. Подписка включится после подтверждения платежа.</p>
+        {% else %}
+          <p class="social-muted">Оплата пока не настроена администратором.</p>
+        {% endif %}
+      </form>
+    </section>
+
+    <section>
+      <h2>Аватар и баннер</h2>
+      {% if premium %}
+        <form method="post" action="{% url 'shop_profile' %}" enctype="multipart/form-data" class="shop-form">
+          {% csrf_token %}
+          <label>Аватар (до {{ avatar_mb }} МБ)
+            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif">
+          </label>
+          <label>Баннер (до {{ banner_mb }} МБ)
+            <input type="file" name="banner" accept="image/png,image/jpeg,image/webp,image/gif">
+          </label>
+          <button class="btn" type="submit">Сохранить</button>
+        </form>
+        <div class="shop-remove">
+          {% if profile.avatar %}
+            <form method="post" action="{% url 'shop_profile' %}">{% csrf_token %}<button class="btn secondary" name="remove" value="avatar" type="submit">Убрать аватар</button></form>
+          {% endif %}
+          {% if profile.banner %}
+            <form method="post" action="{% url 'shop_profile' %}">{% csrf_token %}<button class="btn secondary" name="remove" value="banner" type="submit">Убрать баннер</button></form>
+          {% endif %}
+        </div>
+      {% else %}
+        <p class="social-muted">🔒 Доступно с подпиской.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

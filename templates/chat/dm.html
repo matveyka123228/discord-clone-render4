@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ other.username }} — личные сообщения{% endblock %}
+
+{% block body %}
+<div class="app dm-app">
+
+  <!-- Серверы -->
+  <nav class="rail">
+    <a class="rail-item active" href="{% url 'dm_home' %}" title="Личные сообщения">💬</a>
+    {% for s in servers %}
+      <a class="rail-item" href="{% url 'server' s.id %}" title="{{ s.name }}">{{ s.initials }}</a>
+    {% endfor %}
+    <a class="rail-item add" href="{% url 'create_server' %}" title="Создать сервер">+</a>
+    <a class="rail-item add" href="{% url 'join_server' %}" title="Войти по коду">→</a>
+  </nav>
+
+  <!-- Список друзей -->
+  <aside class="sidebar">
+    <div class="sidebar-head">Личные сообщения</div>
+    <div class="sidebar-body">
+      <a class="channel" href="{% url 'friends' %}">👥 Друзья</a>
+      <a class="channel" href="{% url 'shop' %}">🛒 Магазин</a>
+      <div class="section-title"><span>Личные сообщения</span></div>
+      {% for f in friends %}
+        <a class="channel dm-link {% if f.id == other.id %}active{% endif %}" href="{% url 'dm' f.id %}">
+          <span class="avatar small">{{ f.username|slice:":1"|upper }}</span>{{ f.username }}
+        </a>
+      {% endfor %}
+    </div>
+    <div class="userbar">
+      <a class="userbar-profile" href="{% url 'shop' %}" title="Открыть мой профиль">
+        <span class="avatar small userbar-avatar">
+          {% if my_profile.avatar %}<img src="{{ my_profile.avatar.url }}" alt="">{% else %}{{ request.user.username|slice:":1"|upper }}{% endif %}
+        </span>
+        <span class="userbar-name">{{ request.user.username }}</span>
+      </a>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="link-btn">Выйти</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Переписка + звонок -->
+  <main class="chat" id="dm-page"
+        data-csrf="{{ csrf_token }}"
+        data-me-id="{{ request.user.id }}"
+        data-peer-id="{{ other.id }}"
+        data-peer-name="{{ other.username }}"
+        data-call-start="{% url 'call_start' other.id %}"
+        data-call-url="{% url 'call_action' 0 'ACTION' %}"
+        data-sounds="{% static 'sounds/' %}">
+
+    <header class="chat-head dm-head">
+      <span class="avatar small">{{ other.username|slice:":1"|upper }}</span>
+      <span class="dm-name">{{ other.username }}</span>
+      <button id="btn-call" class="icon-btn" type="button" title="Голосовой звонок" aria-label="Голосовой звонок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+      <button id="btn-video" class="icon-btn" type="button" title="Видеозвонок" aria-label="Видеозвонок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>
+    </header>
+
+    <!-- Звонок идёт, а вы из него вышли -->
+    <div id="call-rejoin" class="call-rejoin" hidden>
+      <span>Идёт звонок с {{ other.username }}</span>
+      <button id="btn-rejoin" class="btn" type="button">Присоединиться</button>
+    </div>
+
+    <!-- Окно звонка: появляется сверху, чат остаётся под ним -->
+    <section id="call-panel" class="call-panel" hidden>
+      <div class="call-top">
+        <strong id="call-title">Звонок</strong>
+        <span id="call-status" class="call-status"></span>
+        <button id="call-unmute" class="call-unmute" type="button" hidden>🔈 Включить звук</button>
+      </div>
+      <div id="call-notice" class="call-notice" hidden></div>
+      <div class="call-stage">
+        <div id="remote-tile" class="call-tile">
+          <video id="remote-video" autoplay playsinline muted></video>
+          <audio id="remote-audio" autoplay></audio>
+          <div class="call-avatar">{% if other_profile.avatar %}<img src="{{ other_profile.avatar.url }}" alt="">{% else %}{{ other.username|slice:":1"|upper }}{% endif %}</div>
+          <button class="fs-btn" type="button" title="На весь экран" aria-label="На весь экран"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+          <div class="call-label"><span>{{ other.username }}</span><span class="mic-off" title="Микрофон выключен"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span></div>
+        </div>
+        <div id="local-tile" class="call-tile">
+          <video id="local-video" autoplay playsinline muted></video>
+          <div class="call-avatar">{% if my_profile.avatar %}<img src="{{ my_profile.avatar.url }}" alt="">{% else %}{{ request.user.username|slice:":1"|upper }}{% endif %}</div>
+          <button class="fs-btn" type="button" title="На весь экран" aria-label="На весь экран"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+          <div class="call-label"><span>Вы</span><span class="mic-off" title="Микрофон выключен"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span></div>
+        </div>
+      </div>
+      <div class="call-controls">
+        <button id="btn-mic" class="call-ctl" type="button" title="Микрофон" aria-label="Микрофон"><span class="ic-on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></span><span class="ic-off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span></button>
+        <button id="btn-cam" class="call-ctl icon off" type="button" title="Камера" aria-label="Камера"><span class="ic-on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></span><span class="ic-off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></span></button>
+        <button id="btn-screen" class="call-ctl" type="button" title="Показать экран" aria-label="Показать экран"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></button>
+        <button id="btn-hang" class="call-ctl hang" type="button" title="Завершить звонок" aria-label="Завершить звонок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+      </div>
+    </section>
+
+    <div id="dm-messages" class="messages" data-api="{% url 'dm_messages' other.id %}" data-last-id="{{ last_id }}">
+      {% for m in dm_messages %}
+        <div class="message" data-id="{{ m.id }}">
+          <div class="avatar">{{ m.sender.username|slice:":1"|upper }}</div>
+          <div class="msg-body">
+            <div class="msg-head">
+              <span class="author">{{ m.sender.username }}</span>
+              <span class="time">{{ m.created_at|date:"d.m H:i" }}</span>
+            </div>
+            <div class="text">{{ m.content }}</div>
+          </div>
+        </div>
+      {% empty %}
+        <p id="dm-empty" class="empty">Это начало вашей переписки с {{ other.username }}.</p>
+      {% endfor %}
+    </div>
+
+    <form id="dm-form" class="dm-form" method="post" action="{% url 'dm' other.id %}">
+      {% csrf_token %}
+      <input name="content" maxlength="2000" placeholder="Написать {{ other.username }}…" required autocomplete="off">
+      <button class="send-btn" type="submit" aria-label="Отправить сообщение">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/>
+        </svg>
+      </button>
+    </form>
+  </main>
+</div>
+
+<script src="{% static 'js/dm.js' %}?v=9"></script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Друзья — Discord Clone{% endblock %}
+{% block body %}
+<div class="social-page">
+  <div class="social-card">
+    <a class="social-back" href="{% url 'home' %}">← Вернуться в приложение</a>
+    <h1>Друзья</h1>
+    <p class="social-muted">Твой код дружбы</p>
+    <div class="friend-code">{{ profile.friend_code }}</div>
+    <form method="post" class="friend-add-form">
+      {% csrf_token %}
+      <label for="friend_code">Добавить друга по коду</label>
+      <div class="friend-add-row">
+        <input id="friend_code" name="friend_code" maxlength="8" placeholder="Например, A1B2C3D4" required>
+        <button class="btn" type="submit">Добавить</button>
+      </div>
+      {% if error %}<p class="social-error">{{ error }}</p>{% endif %}
+    </form>
+    <section>
+      <h2>Мои друзья</h2>
+      {% for friend in friends %}
+        <div class="social-user">
+          <span class="avatar small">{{ friend.username|slice:":1"|upper }}</span>
+          <a href="{% url 'dm' friend.id %}"><button class="btn1" type="button">{{ friend.username }}</button></a>
+        </div>
+      {% empty %}<p class="social-muted">Пока друзей нет.</p>{% endfor %}
+    </section>
+    <section>
+      <h2>Входящие заявки</h2>
+      {% for fr in incoming %}
+        <div class="social-user">
+          <strong>{{ fr.sender.username }}</strong>
+          <form method="post" action="{% url 'friend_request_action' fr.id 'accept' %}">{% csrf_token %}<button class="btn" type="submit">Принять</button></form>
+          <form method="post" action="{% url 'friend_request_action' fr.id 'decline' %}">{% csrf_token %}<button class="btn secondary" type="submit">Отклонить</button></form>
+        </div>
+      {% empty %}<p class="social-muted">Новых заявок нет.</p>{% endfor %}
+    </section>
+    <section>
+      <h2>Отправленные заявки</h2>
+      {% for fr in outgoing %}<p class="social-muted">{{ fr.receiver.username }} — ожидает ответа</p>
+      {% empty %}<p class="social-muted">Нет отправленных заявок.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

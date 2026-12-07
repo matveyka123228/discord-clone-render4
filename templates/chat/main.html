@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if channel %}#{{ channel.name }} — {{ server.name }}{% else %}Discord Clone{% endif %}{% endblock %}
+
+{% block body %}
+<div class="app">
+
+  <!-- Список серверов -->
+  <nav class="rail">
+    <a class="rail-item" href="{% url 'shop' %}">🛒</a>
+    <a class="rail-item" href="{% url 'dm_home' %}" title="Личные сообщения">💬</a>
+    {% for s in servers %}
+      <a class="rail-item {% if server and s.id == server.id %}active{% endif %}"
+         href="{% url 'server' s.id %}" title="{{ s.name }}">{{ s.initials }}</a>
+    {% endfor %}
+    <a class="rail-item add" href="{% url 'create_server' %}" title="Создать сервер">+</a>
+    <a class="rail-item add" href="{% url 'join_server' %}" title="Войти по коду">→</a>
+  </nav>
+
+  <!-- Каналы -->
+  <aside class="sidebar"{% if server %} data-roster="{% url 'voice_roster' server.id %}"{% endif %}>
+    <div class="sidebar-head">{% if server %}{{ server.name }}{% else %}Discord Clone{% endif %}</div>
+    <div class="sidebar-body">
+      {% if server %}
+        <div class="section-title">
+          <span>Создать каналы</span>
+          {% if server.owner == request.user %}
+            <a href="{% url 'create_channel' server.id %}" title="Создать канал">+</a>
+          {% endif %}
+        </div>
+        {% for c in text_channels %}
+          <a class="channel {% if channel and c.id == channel.id %}active{% endif %}"
+             href="{% url 'channel' server.id c.id %}"># {{ c.name }}</a>
+        {% endfor %}
+
+        <div class="section-title"><span>Голосовые каналы</span></div>
+        {% for c in voice_channels %}
+          <a class="channel {% if channel and c.id == channel.id %}active{% endif %}"
+             href="{% url 'channel' server.id c.id %}">🔊 {{ c.name }}</a>
+          <div class="voice-members" data-channel="{{ c.id }}">
+            {% for p in c.active_participants %}
+              <div class="voice-member"><span class="avatar tiny">{{ p.user.username|slice:":1"|upper }}</span>{{ p.user.username }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        <p class="invite">Код приглашения:<br><code>{{ server.invite_code }}</code></p>
+      {% endif %}
+    </div>
+    <div class="userbar">
+      <a class="userbar-profile" href="{% url 'shop' %}" title="Открыть мой профиль">
+        <span class="avatar small userbar-avatar">
+          {% if my_profile.avatar %}<img src="{{ my_profile.avatar.url }}" alt="">{% else %}{{ request.user.username|slice:":1"|upper }}{% endif %}
+        </span>
+        <span class="userbar-name">{{ request.user.username }}</span>
+      </a>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="link-btn">Выйти</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Чат -->
+  <main class="chat">
+    {% if channel and channel.kind == "text" %}
+      <header class="chat-head"># {{ channel.name }}</header>
+      <div id="messages" class="messages"
+           data-api="{% url 'messages_api' server.id channel.id %}"
+           data-last-id="{{ last_id }}">
+        {% for m in chat_messages %}
+          <div class="message">
+            <div class="avatar">{{ m.author.username|slice:":1"|upper }}</div>
+            <div class="msg-body">
+              <div class="msg-head">
+                <span class="author">{{ m.author.username }}</span>
+                <span class="time">{{ m.created_at|date:"d.m H:i" }}</span>
+              </div>
+              <div class="text">{{ m.content }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <form id="message-form" class="composer" method="post"
+            action="{% url 'channel' server.id channel.id %}">
+        {% csrf_token %}
+        <input type="text" name="content" maxlength="2000" autocomplete="off"
+               placeholder="Написать в #{{ channel.name }}" required>
+      </form>
+    {% elif channel %}
+      <header class="chat-head">🔊 {{ channel.name }}</header>
+      <div id="voice" class="voice"
+           data-sync="{% url 'voice_sync' server.id channel.id %}"
+           data-send="{% url 'voice_send' server.id channel.id %}"
+           data-leave="{% url 'voice_leave' server.id channel.id %}"
+           data-csrf="{{ csrf_token }}">
+        <div id="voice-users" class="voice-grid">
+          {% for p in channel.active_participants %}
+            <div class="voice-card">
+              <div class="voice-avatar-wrap">
+                <div class="avatar">{{ p.user.username|slice:":1"|upper }}</div>
+                {% if p.is_muted %}<span class="voice-muted-icon" title="Микрофон выключен" aria-label="Микрофон выключен">mic_off</span>{% endif %}
+              </div>
+              <span>{{ p.user.username }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="voice-controls">
+          <button id="voice-join" class="btn voice-btn" type="button">Присоединиться</button>
+
+          <button id="voice-mute" class="btn voice-btn secondary icon" type="button" title="Микрофон" hidden>
+            <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+          </button>
+
+          <button id="voice-cam" class="btn voice-btn secondary icon off" type="button" title="Камера" hidden>
+            <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          </button>
+
+          <button id="voice-screen" class="btn voice-btn secondary icon" type="button" title="Показать экран" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </button>
+
+          <button id="voice-leave" class="btn voice-btn danger icon" type="button" title="Выйти" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </button>
+        </div>
+        <p id="voice-status" class="hint"></p>
+        <div id="voice-audio"></div>
+          
+      </div>
+    {% elif server %}
+      <div class="empty">В этом сервере пока нет каналов.</div>
+    {% else %}
+      <div class="empty">
+        <h2>У вас пока нет серверов</h2>
+        <p>Создайте свой или войдите по коду приглашения.</p>
+        <p><a class="btn" href="{% url 'create_server' %}">Создать сервер</a></p>
+      </div>
+    {% endif %}
+  </main>
+
+  <!-- Участники -->
+  <aside class="members">
+    {% if server %}
+      <div class="section-title"><span>Участники — {{ members|length }}</span></div>
+      {% for u in members %}
+        <div class="member">
+          <div class="avatar small">{{ u.username|slice:":1"|upper }}</div>{{ u.username }}
+        </div>
+      {% endfor %}
+    {% endif %}
+  </aside>
+</div>
+
+{% if channel and channel.kind == "text" %}<script src="{% static 'js/chat.js' %}"></script>{% endif %}
+{% if server %}<script src="{% static 'js/voice_roster.js' %}?v=1"></script>{% endif %}
+{% if channel and channel.kind == "voice" %}<script src="{% static 'js/voice.js' %}?v=7"></script>{% endif %}
+{% endblock %}

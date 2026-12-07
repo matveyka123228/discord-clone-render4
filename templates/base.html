@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Discord Clone{% endblock %}</title>
+  <link rel="stylesheet" href="{% static "css/style.css" %}?v=12">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block body %}{% endblock %}
+  {% if request.user.is_authenticated %}
+    <!-- Входящие звонки: показываются на любой странице -->
+    <div id="call-root" data-csrf="{{ csrf_token }}"
+         data-poll="{% url 'call_poll' %}"
+         data-call-url="{% url 'call_action' 0 'ACTION' %}"
+         data-dm-url="{% url 'dm' 0 %}"
+         data-sounds="{% static 'sounds/' %}"></div>
+    <script src="{% static 'js/calls.js' %}?v=3"></script>
+  {% endif %}
+  <div id="persistent-call-dock" hidden></div>
+  <script src="{% static 'js/persistent_navigation.js' %}?v=1"></script>
+</body>
+</html>
