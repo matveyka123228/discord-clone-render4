@@ -592,6 +592,11 @@ def shop(request):
 @login_required
 @require_POST
 def shop_buy(request):
+    logger.info(
+        "PREMIUM BUY START: user=%s method=%s",
+        request.user.id,
+        request.method
+    )
     if settings.SHOP_DEMO_MODE:
         activate_subscription(request.user, settings.SUBSCRIPTION_DAYS)
         messages.success(request, "Тестовая подписка активирована. Деньги не списывались.")
