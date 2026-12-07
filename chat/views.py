@@ -589,25 +589,34 @@ def shop(request):
     })
 
 
+
 @login_required
 @require_POST
 def shop_buy(request):
     logger.info(
-        "PREMIUM BUY START: user=%s method=%s",
-        request.user.id,
-        request.method
+        "PREMIUM BUY START: user=%s",
+        request.user.id
     )
-    if settings.SHOP_DEMO_MODE:
-        activate_subscription(request.user, settings.SUBSCRIPTION_DAYS)
-        messages.success(request, "Тестовая подписка активирована. Деньги не списывались.")
-        return redirect("shop")
 
-    if not settings.STRIPE_SECRET_KEY or not settings.STRIPE_WEBHOOK_SECRET:
-        messages.error(request, "Оплата ещё не настроена: администратору нужно добавить ключи Stripe.")
-        return redirect("shop")
-
-    stripe.api_key = settings.STRIPE_SECRET_KEY
     try:
+        if settings.SHOP_DEMO_MODE:
+            activate_subscription(
+                request.user,
+                settings.SUBSCRIPTION_DAYS
+            )
+            messages.success(
+                request,
+                "Тестовая подписка активирована."
+            )
+            return redirect("shop")
+
+        if not settings.STRIPE_SECRET_KEY:
+            logger.error("Stripe secret key is missing")
+            messages.error(request, "Stripe не настроен.")
+            return redirect("shop")
+
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+
         checkout = stripe.checkout.Session.create(
             mode="payment",
             payment_method_types=["card"],
@@ -615,20 +624,36 @@ def shop_buy(request):
                 "price_data": {
                     "currency": settings.SUBSCRIPTION_CURRENCY,
                     "unit_amount": settings.SUBSCRIPTION_AMOUNT_CENTS,
-                    "product_data": {"name": f"Премиум на {settings.SUBSCRIPTION_DAYS} дней"},
+                    "product_data": {
+                        "name": f"Премиум на {settings.SUBSCRIPTION_DAYS} дней"
+                    },
                 },
                 "quantity": 1,
             }],
             client_reference_id=str(request.user.id),
-            metadata={"user_id": str(request.user.id), "days": str(settings.SUBSCRIPTION_DAYS)},
-            success_url=request.build_absolute_uri(reverse("shop")) + "?payment=success",
-            cancel_url=request.build_absolute_uri(reverse("shop")) + "?payment=cancelled",
+            metadata={
+                "user_id": str(request.user.id),
+                "days": str(settings.SUBSCRIPTION_DAYS),
+            },
+            success_url=request.build_absolute_uri(
+                reverse("shop")
+            ) + "?payment=success",
+            cancel_url=request.build_absolute_uri(
+                reverse("shop")
+            ) + "?payment=cancelled",
         )
+
+        logger.info("Stripe checkout created: %s", checkout.id)
         return redirect(checkout.url)
+
     except Exception:
         logger.exception("PREMIUM CHECKOUT ERROR")
-        messages.error(request, "Ошибка создания платежа. Проверьте логи.")
+        messages.error(
+            request,
+            "Не удалось создать оплату. Проверьте логи."
+        )
         return redirect("shop")
+
 
 
 @csrf_exempt
