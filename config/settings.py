@@ -102,8 +102,8 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 SHOP_DEMO_MODE = os.environ.get("SHOP_DEMO_MODE", "true" if DEBUG else "false").lower() == "true"
 SUBSCRIPTION_DAYS = int(os.environ.get("SUBSCRIPTION_DAYS", "30"))
-SUBSCRIPTION_PRICE = os.environ.get("SUBSCRIPTION_PRICE", "2 €")
-SUBSCRIPTION_AMOUNT_CENTS = int(os.environ.get("SUBSCRIPTION_AMOUNT_CENTS", "200"))
+SUBSCRIPTION_PRICE = os.environ.get("SUBSCRIPTION_PRICE", "0.01$")
+SUBSCRIPTION_AMOUNT_CENTS = int(os.environ.get("SUBSCRIPTION_AMOUNT_CENTS", "1"))
 SUBSCRIPTION_CURRENCY = os.environ.get("SUBSCRIPTION_CURRENCY", "eur").lower()
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
