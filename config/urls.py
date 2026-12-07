@@ -9,7 +9,7 @@ urlpatterns = [
     path("", include("chat.urls")),
 ]
 
-if settings.DEBUG:  # раздача загруженных картинок (аватары и баннеры) при разработке
+# раздача загруженных картинок (аватары и баннеры) при разработке
     urlpatterns += [
         re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
     ]
